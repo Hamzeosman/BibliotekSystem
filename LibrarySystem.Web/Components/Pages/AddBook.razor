@@ -1,0 +1,138 @@
+﻿@page "/books/add"
+@using LibrarySystem.Core.Interfaces
+@using LibrarySystem.Core.Models
+@using System.ComponentModel.DataAnnotations
+@inject IBookRepository BookRepository
+@inject NavigationManager Navigation
+
+<PageTitle>Lägg till bok</PageTitle>
+
+<h1>➕ Lägg till ny bok</h1>
+
+<div class="row">
+    <div class="col-md-6">
+        <EditForm Model="@newBook" OnValidSubmit="HandleSubmit">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+
+            <div class="mb-3">
+                <label for="isbn" class="form-label">ISBN</label>
+                <InputText id="isbn" class="form-control" @bind-Value="newBook.ISBN" />
+                <ValidationMessage For="@(() => newBook.ISBN)" />
+            </div>
+
+            <div class="mb-3">
+                <label for="title" class="form-label">Titel</label>
+                <InputText id="title" class="form-control" @bind-Value="newBook.Title" />
+                <ValidationMessage For="@(() => newBook.Title)" />
+            </div>
+
+            <div class="mb-3">
+                <label for="author" class="form-label">Författare</label>
+                <InputText id="author" class="form-control" @bind-Value="newBook.Author" />
+                <ValidationMessage For="@(() => newBook.Author)" />
+            </div>
+
+            <div class="mb-3">
+                <label for="year" class="form-label">Utgivningsår</label>
+                <InputNumber id="year" class="form-control" @bind-Value="newBook.PublishedYear" />
+                <ValidationMessage For="@(() => newBook.PublishedYear)" />
+            </div>
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="alert alert-danger">@errorMessage</div>
+            }
+
+            @if (!string.IsNullOrEmpty(successMessage))
+            {
+                <div class="alert alert-success">@successMessage</div>
+            }
+
+            <div class="mb-3">
+                <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                    @if (isSaving)
+                    {
+                        <span>Sparar...</span>
+                    }
+                    else
+                    {
+                        <span>💾 Spara bok</span>
+                    }
+                </button>
+                <button type="button" class="btn btn-secondary" @onclick="Cancel">
+                    Avbryt
+                </button>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private BookModel newBook = new BookModel();
+    private bool isSaving = false;
+    private string errorMessage = string.Empty;
+    private string successMessage = string.Empty;
+
+    private async Task HandleSubmit()
+    {
+        isSaving = true;
+        errorMessage = string.Empty;
+        successMessage = string.Empty;
+
+        try
+        {
+            var book = new Book
+            {
+                ISBN = newBook.ISBN,
+                Title = newBook.Title,
+                Author = newBook.Author,
+                PublishedYear = newBook.PublishedYear,
+                IsAvailable = true
+            };
+
+            await BookRepository.AddAsync(book);
+
+            successMessage = "Boken har lagts till!";
+
+            // Vänta lite så användaren ser meddelandet
+            await Task.Delay(1500);
+
+            // Navigera tillbaka till boklistan
+            Navigation.NavigateTo("/books");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Ett fel uppstod: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        Navigation.NavigateTo("/books");
+    }
+
+    // Intern modell för formuläret med validering
+    public class BookModel
+    {
+        [Required(ErrorMessage = "ISBN är obligatoriskt")]
+        [StringLength(20, ErrorMessage = "ISBN får max vara 20 tecken")]
+        public string ISBN { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Titel är obligatoriskt")]
+        [StringLength(200, ErrorMessage = "Titel får max vara 200 tecken")]
+        public string Title { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Författare är obligatoriskt")]
+        [StringLength(100, ErrorMessage = "Författare får max vara 100 tecken")]
+        public string Author { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Utgivningsår är obligatoriskt")]
+        [Range(1000, 2100, ErrorMessage = "Utgivningsår måste vara mellan 1000 och 2100")]
+        public int PublishedYear { get; set; } = DateTime.Now.Year;
+    }
+}

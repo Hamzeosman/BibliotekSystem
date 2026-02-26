@@ -1,0 +1,135 @@
+﻿@page "/books/{id:int}"
+@using LibrarySystem.Core.Interfaces
+@using LibrarySystem.Core.Models
+@inject IBookRepository BookRepository
+@inject ILoanRepository LoanRepository
+@inject NavigationManager Navigation
+
+<PageTitle>Bokdetaljer</PageTitle>
+
+@if (book == null)
+{
+    <p><em>Laddar...</em></p>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-8">
+            <h1>📖 @book.Title</h1>
+
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h5>Bokinformation</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="row">
+                        <dt class="col-sm-3">ISBN:</dt>
+                        <dd class="col-sm-9">@book.ISBN</dd>
+
+                        <dt class="col-sm-3">Titel:</dt>
+                        <dd class="col-sm-9">@book.Title</dd>
+
+                        <dt class="col-sm-3">Författare:</dt>
+                        <dd class="col-sm-9">@book.Author</dd>
+
+                        <dt class="col-sm-3">Utgivningsår:</dt>
+                        <dd class="col-sm-9">@book.PublishedYear</dd>
+
+                        <dt class="col-sm-3">Status:</dt>
+                        <dd class="col-sm-9">
+                            @if (book.IsAvailable)
+                            {
+                                <span class="badge bg-success">🟢 Tillgänglig</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">🔴 Utlånad</span>
+                            }
+                        </dd>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h5>Lånehistorik</h5>
+                </div>
+                <div class="card-body">
+                    @if (book.Loans == null || !book.Loans.Any())
+                    {
+                        <p class="text-muted">Denna bok har aldrig lånats ut.</p>
+                    }
+                    else
+                    {
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Lånedatum</th>
+                                    <th>Förfallodatum</th>
+                                    <th>Återlämnad</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var loan in book.Loans.OrderByDescending(l => l.LoanDate))
+                                {
+                                    <tr>
+                                        <td>@loan.LoanDate.ToShortDateString()</td>
+                                        <td>@loan.DueDate.ToShortDateString()</td>
+                                        <td>
+                                            @if (loan.ReturnDate.HasValue)
+                                            {
+                                                @loan.ReturnDate.Value.ToShortDateString()
+                                            }
+                                            else
+                                            {
+                                                <span class="text-warning">Ej återlämnad</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            @if (loan.IsReturned)
+                                            {
+                                                <span class="badge bg-success">Återlämnad</span>
+                                            }
+                                            else if (loan.IsOverdue)
+                                            {
+                                                <span class="badge bg-danger">Försenad</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-info">Aktiv</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <button class="btn btn-secondary" @onclick="GoBack">
+                    ⬅️ Tillbaka till böcker
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Book? book;
+
+    protected override async Task OnInitializedAsync()
+    {
+        book = await BookRepository.GetByIdAsync(Id);
+    }
+
+    private void GoBack()
+    {
+        Navigation.NavigateTo("/books");
+    }
+}

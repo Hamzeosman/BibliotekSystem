@@ -1,256 +1,282 @@
-\# Bibliotekssystem
+# Bibliotekssystem - Del 1 & 2
 
+Ett komplett bibliotekssystem byggt i C# som demonstrerar objektorienterade principer, Entity Framework Core och Blazor.
 
+## Projektöversikt
 
-Ett konsolbaserat bibliotekssystem byggt i C# som demonstrerar objektorienterade principer.
+Detta projekt är uppdelat i två delar:
+- **Del 1**: Konsolbaserat system med OOP-principer och enhetstester
+- **Del 2**: Webbapplikation med Entity Framework Core och Blazor
 
+## Teknisk Stack
 
+- **Språk**: C# / .NET 9.0
+- **Databas**: SQLite med Entity Framework Core 9.0
+- **Frontend**: Blazor Server
+- **Testramverk**: xUnit
+- **Arkitektur**: Repository Pattern med Dependency Injection
 
-\## Funktioner
+## Projektstruktur
+```
+BibliotekSystem/
+├── BibliotekSystem.App/          # Del 1 - Konsolapplikation (legacy)
+├── LibrarySystem.Core/            # Domänmodeller och interfaces
+│   ├── Models/
+│   │   ├── Book.cs
+│   │   ├── Member.cs
+│   │   └── Loan.cs
+│   └── Interfaces/
+│       ├── IBookRepository.cs
+│       ├── IMemberRepository.cs
+│       ├── ILoanRepository.cs
+│       └── ISearchable.cs
+├── LibrarySystem.Data/            # Entity Framework och dataåtkomst
+│   ├── LibraryContext.cs
+│   ├── LibraryContextFactory.cs
+│   ├── Migrations/
+│   └── Repositories/
+│       ├── BookRepository.cs
+│       ├── MemberRepository.cs
+│       └── LoanRepository.cs
+├── LibrarySystem.Web/             # Blazor Server webbapplikation
+│   ├── Components/
+│   │   ├── Layout/
+│   │   └── Pages/
+│   │       ├── Home.razor
+│   │       ├── Books.razor
+│   │       ├── BookDetails.razor
+│   │       ├── AddBook.razor
+│   │       ├── Members.razor
+│   │       └── Loans.razor
+│   └── wwwroot/
+└── BibliotekSystem.Tests/         # Enhetstester (48 tester)
+    ├── BookTests.cs
+    ├── LoanTests.cs
+    ├── SearchTests.cs
+    ├── LibraryStatisticsTests.cs
+    ├── MemberTests.cs
+    ├── LibraryTests.cs
+    ├── BookRepositoryTests.cs
+    ├── LoanRepositoryTests.cs
+    └── MemberRepositoryTests.cs
+```
 
+## Funktioner
 
+### Del 1 - Konsolapplikation (Objektorienterad Design)
+- ✅ Hantera böcker med ISBN, titel, författare och utgivningsår
+- ✅ Registrera medlemmar
+- ✅ Låna och returnera böcker
+- ✅ Sök efter böcker (titel, författare, ISBN)
+- ✅ Statistik över utlåning och mest aktiva låntagare
+- ✅ Sortering av böcker efter titel och år
+- ✅ 33 enhetstester med AAA-mönster
 
-\- Hantera böcker med ISBN, titel, författare och utgivningsår
+### Del 2 - Webbapplikation (Entity Framework & Blazor)
+- ✅ Persistent datalagring med SQLite-databas
+- ✅ Entity Framework Core med Migrations
+- ✅ Repository Pattern för dataåtkomst
+- ✅ Blazor Server webbgränssnitt med 6 sidor
+- ✅ Realtidsuppdateringar och statistik
+- ✅ Formulärvalidering med DataAnnotations
+- ✅ Responsiv design med Bootstrap
+- ✅ Sök- och sorteringsfunktionalitet
+- ✅ 15 nya enhetstester för repositories (totalt 48 tester)
 
-\- Registrera medlemmar
+## Arkitektur och Design
 
-\- Låna och returnera böcker
+### Repository Pattern
+Projektet implementerar Repository Pattern för att separera dataåtkomst från affärslogik:
+```csharp
+public interface IBookRepository
+{
+    Task<IEnumerable<Book>> GetAllAsync();
+    Task<Book?> GetByIdAsync(int id);
+    Task<Book?> GetByISBNAsync(string isbn);
+    Task AddAsync(Book book);
+    Task UpdateAsync(Book book);
+    Task DeleteAsync(int id);
+    Task<IEnumerable<Book>> SearchAsync(string searchTerm);
+}
+```
 
-\- Sök efter böcker (titel, författare, ISBN)
+### Entity Framework Relationer
+- **Book** ↔ **Loan** (One-to-Many)
+- **Member** ↔ **Loan** (One-to-Many)
+- Cascade delete är avstängd (Restrict) för att förhindra oavsiktlig dataförlust
 
-\- Statistik över utlåning och mest aktiva låntagare
+### Dependency Injection
+Services registreras i `Program.cs`:
+```csharp
+builder.Services.AddScoped<IBookRepository, BookRepository>();
+builder.Services.AddScoped<IMemberRepository, MemberRepository>();
+builder.Services.AddScoped<ILoanRepository, LoanRepository>();
+```
 
-\- Sortering av böcker efter titel och år
+## Databasmodell
 
+### Tabeller
+- **Books**: ISBN (unique), Title, Author, PublishedYear, IsAvailable
+- **Members**: MemberId (unique), Name, Email, MemberSince
+- **Loans**: BookId (FK), MemberId (FK), LoanDate, DueDate, ReturnDate
 
+### Seed Data
+Databasen innehåller initialt:
+- 5 böcker (Tolkien, Rowling, Orwell)
+- 3 medlemmar
+- Inga aktiva lån
 
-\## Teknisk stack
+## Tester
 
+Projektet innehåller **48 enhetstester** fördelade på:
 
+### Del 1 (33 tester)
+- **BookTests**: 3 tester - konstruktor, tillgänglighet, GetInfo
+- **LoanTests**: 3 tester - försenade lån, returnerade lån
+- **SearchTests**: 3 tester - sökning med ISearchable
+- **LibraryStatisticsTests**: 5 tester - statistik och sortering
+- **MemberTests**: 4 tester - medlemshantering
+- **LibraryTests**: 5 tester - felhantering och integration
+- **Övriga**: 10 tester
 
-\- C# / .NET 8.0
+### Del 2 (15 nya tester)
+- **BookRepositoryTests**: 8 tester - CRUD, sökning, statistik
+- **LoanRepositoryTests**: 4 tester - aktiva/försenade lån, retur
+- **MemberRepositoryTests**: 3 tester - CRUD, sökning
 
-\- xUnit för enhetstester
+Alla tester använder:
+- ✅ AAA-mönster (Arrange, Act, Assert)
+- ✅ InMemory-databas för isolerade tester
+- ✅ Async/await för asynkrona operationer
+- ✅ Theory med InlineData för parametriserade tester
 
-\- Objektorienterad design med komposition
+## Hur man kör projektet
 
+### Förutsättningar
+- .NET 9.0 SDK eller senare
+- Git (för kloning)
 
-
-\## Hur man kör projektet
-
+### Installation
 ```bash
-
-\# Klona repositoryt
-
+# Klona repositoryt
 git clone https://github.com/Hamzeosman/BibliotekSystem.git
 
-
-
-\# Navigera till projektmappen
-
+# Navigera till projektmappen
 cd BibliotekSystem
 
+# Återställ NuGet-paket
+dotnet restore
 
-
-\# Bygg projektet
-
+# Bygg projektet
 dotnet build
-
-
-
-\# Kör applikationen
-
-dotnet run --project BibliotekSystem.App
-
-
-
-\# Kör testerna
-
-dotnet test
-
 ```
 
-
-
-\## Projektstruktur
-
-```
-
-BibliotekSystem/
-
-├── BibliotekSystem.App/        # Huvudapplikation
-
-│   ├── Program.cs              # Konsolmeny och main-metod
-
-│   ├── Book.cs                 # Bok-klass
-
-│   ├── Member.cs               # Medlem-klass
-
-│   ├── Loan.cs                 # Lån-klass
-
-│   ├── Library.cs              # Huvudklass som samordnar allt
-
-│   ├── BookCatalog.cs          # Hanterar boksamlingen
-
-│   ├── MemberRegistry.cs       # Hanterar medlemmar
-
-│   ├── LoanManager.cs          # Hanterar utlåning
-
-│   └── ISearchable.cs          # Interface för sökning
-
-└── BibliotekSystem.Tests/      # Enhetstester
-
-&nbsp;   ├── BookTests.cs            # Tester för Book-klassen
-
-&nbsp;   ├── LoanTests.cs            # Tester för Loan-klassen
-
-&nbsp;   ├── SearchTests.cs          # Tester för ISearchable
-
-&nbsp;   ├── LibraryStatisticsTests.cs   # Tester för statistik
-
-&nbsp;   ├── MemberTests.cs          # Tester för Member-klassen
-
-&nbsp;   └── LibraryTests.cs         # Integrationstester
-
-```
-
-
-
-\## Tester
-
-
-
-Projektet innehåller \*\*23 enhetstester\*\* som täcker:
-
-\- ✅ Book-klassen (3 tester)
-
-\- ✅ Loan-klassen (3 tester)
-
-\- ✅ Sökning med ISearchable (3 tester)
-
-\- ✅ Statistik och algoritmer (5 tester)
-
-\- ✅ Member-klassen (4 tester)
-
-\- ✅ Felhantering och integration (5 tester)
-
-
-
-Kör alla tester med:
-
+### Kör webbapplikationen (Del 2 - Blazor)
 ```bash
+# Kör Blazor-applikationen
+dotnet run --project LibrarySystem.Web
 
-dotnet test
-
+# Öppna webbläsaren på: http://localhost:5112
 ```
 
+### Kör konsolapplikationen (Del 1 - Legacy)
+```bash
+dotnet run --project BibliotekSystem.App
+```
 
+### Kör testerna
+```bash
+# Kör alla tester
+dotnet test
 
-\## Design och arkitektur
+# Kör tester med detaljerad output
+dotnet test --verbosity normal
+```
 
+### Skapa databasen manuellt (om behövs)
+```bash
+# Skapa migration
+dotnet ef migrations add InitialCreate --project LibrarySystem.Data --startup-project LibrarySystem.Web
 
+# Uppdatera databasen
+dotnet ef database update --project LibrarySystem.Data --startup-project LibrarySystem.Web
+```
 
-\### Komposition
+## Screenshots
 
-Projektet använder komposition istället för arv:
+### Startsida
+![Startsida med statistik](screenshots/home.png)
 
-\- \*\*Library\*\* - Huvudklass som samordnar alla delar
+### Boklista
+![Boklista med sök och sortering](screenshots/books.png)
 
-\- \*\*BookCatalog\*\* - Ansvarar för boksamlingen
+### Bokdetaljer
+![Bokdetaljer och lånehistorik](screenshots/book-details.png)
 
-\- \*\*MemberRegistry\*\* - Ansvarar för medlemsregistret
+### Lägg till bok
+![Formulär med validering](screenshots/add-book.png)
 
-\- \*\*LoanManager\*\* - Ansvarar för utlåningslogik
+### Medlemmar
+![Medlemslista](screenshots/members.png)
 
+### Lån
+![Hantera utlåning](screenshots/loans.png)
 
+## Lärandemål
 
-\### Inkapsling
+### Del 1 - Objektorienterad Programmering
+- ✅ Klasser och objekt
+- ✅ Inkapsling med properties
+- ✅ Komposition (Library, BookCatalog, MemberRegistry, LoanManager)
+- ✅ Polymorfism med interfaces (ISearchable)
+- ✅ SOLID-principer
 
-\- Properties använder `init` för värden som inte ska ändras efter skapande (t.ex. ISBN, MemberId)
+### Del 2 - Ramverk och Databaser
+- ✅ Entity Framework Core konfiguration
+- ✅ Code First migrations
+- ✅ Repository Pattern
+- ✅ Blazor Server komponenter
+- ✅ Dependency Injection
+- ✅ Asynkron programmering
+- ✅ Formulärvalidering
 
-\- Privata fält med publika metoder för kontrollerad åtkomst
+## 🛠️ SOLID-principer
 
-\- `IReadOnlyList` för att exponera samlingar utan att tillåta ändringar utifrån
+Projektet följer SOLID-principerna:
 
+- **Single Responsibility**: Varje repository ansvarar för sin egen entitet
+- **Open/Closed**: Lätt att lägga till nya repositories utan att ändra befintlig kod
+- **Liskov Substitution**: Repositories kan bytas ut via interfaces
+- **Interface Segregation**: ISearchable har endast en metod
+- **Dependency Inversion**: Controllers och services beror på abstraktioner (interfaces)
 
+## 📊 Testresultat
+```
+Test summary: total: 48; failed: 0; succeeded: 48; skipped: 0
+Build succeeded with 1 warning(s) in 5,3s
+```
 
-\### Polymorfism
+Alla 48 tester passerar framgångsrikt! ✅
 
-\- `ISearchable` interface implementeras av `Book` och `Member`
+## 🔧 Tekniska detaljer
 
-\- Enhetlig sökning för olika typer av objekt
+### NuGet-paket
+- Microsoft.EntityFrameworkCore 9.0.0
+- Microsoft.EntityFrameworkCore.Sqlite 9.0.0
+- Microsoft.EntityFrameworkCore.Design 9.0.0
+- Microsoft.EntityFrameworkCore.InMemory 9.0.0 (för tester)
+- xUnit 2.9.2
 
+### Databasanslutning
+SQLite: `Data Source=library.db`
 
+## Författare
 
-\### SOLID-principer
+**Hamze Osman**
 
-\- \*\*Single Responsibility\*\*: Varje klass har ett tydligt ansvar
+- GitHub: [@Hamzeosman](https://github.com/Hamzeosman)
+- Repository: [BibliotekSystem](https://github.com/Hamzeosman/BibliotekSystem)
 
-\- \*\*Open/Closed\*\*: Lätt att lägga till nya typer av sökbara objekt
-
-\- \*\*Interface Segregation\*\*: `ISearchable` har endast en metod
-
-\- \*\*Dependency Inversion\*\*: Library beror på abstraktioner
-
-
-
-\## Uppfyllda krav
-
-
-
-\### Del 1: Klasser och inkapsling ✅
-
-\- Book, Member, Loan med korrekt inkapsling
-
-\- Properties med lämpliga åtkomstnivåer
-
-\- Konstruktorer med validering
-
-
-
-\### Del 2: Komposition ✅
-
-\- Library-objekt med BookCatalog, MemberRegistry och LoanManager
-
-\- Tydlig separation of concerns
-
-
-
-\### Del 3: Interface och polymorfism ✅
-
-\- ISearchable implementerat i Book och Member
-
-\- Enhetlig sökning
-
-
-
-\### Del 4: Algoritmer ✅
-
-\- Sökfunktion (titel, författare, ISBN)
-
-\- Sortering (alfabetiskt och efter år)
-
-\- Statistik (totalt, utlånade, mest aktiv låntagare)
-
-
-
-\### Del 5: Enhetstester ✅
-
-\- 23 tester (krav: minst 10)
-
-\- AAA-mönster (Arrange, Act, Assert)
-
-\- Theory med InlineData för parametriserade tester
-
-\- Tester för felhantering och edge cases
-
-
-
-\## Författare
-
-
-
-Hamze Osman
 
 
 

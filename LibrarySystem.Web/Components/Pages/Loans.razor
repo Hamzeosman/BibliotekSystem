@@ -1,0 +1,248 @@
+﻿@page "/loans"
+@using LibrarySystem.Core.Interfaces
+@using LibrarySystem.Core.Models
+@inject ILoanRepository LoanRepository
+@inject IBookRepository BookRepository
+@inject IMemberRepository MemberRepository
+@inject NavigationManager Navigation
+
+<PageTitle>Lån</PageTitle>
+
+<h1>📖 Utlåning</h1>
+
+<div class="row">
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5>Skapa nytt lån</h5>
+            </div>
+            <div class="card-body">
+                <EditForm Model="@newLoan" OnValidSubmit="CreateLoan">
+                    <div class="mb-3">
+                        <label class="form-label">Välj bok</label>
+                        <InputSelect class="form-select" @bind-Value="newLoan.BookId">
+                            <option value="0">-- Välj bok --</option>
+                            @foreach (var book in availableBooks)
+                            {
+                                <option value="@book.Id">@book.Title - @book.Author</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Välj medlem</label>
+                        <InputSelect class="form-select" @bind-Value="newLoan.MemberId">
+                            <option value="0">-- Välj medlem --</option>
+                            @foreach (var member in allMembers)
+                            {
+                                <option value="@member.Id">@member.Name (@member.MemberId)</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Antal dagar (standard: 14)</label>
+                        <InputNumber class="form-control" @bind-Value="newLoan.LoanDays" />
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(loanMessage))
+                    {
+                        <div class="alert @(loanSuccess ? "alert-success" : "alert-danger")">
+                            @loanMessage
+                        </div>
+                    }
+
+                    <button type="submit" class="btn btn-primary" disabled="@isSavingLoan">
+                        @if (isSavingLoan)
+                        {
+                            <span>Skapar lån...</span>
+                        }
+                        else
+                        {
+                            <span>📝 Skapa lån</span>
+                        }
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5>Statistik</h5>
+            </div>
+            <div class="card-body">
+                <p><strong>Aktiva lån:</strong> @activeLoans.Count()</p>
+                <p>
+                    <strong>Försenade lån:</strong>
+                    <span class="@(overdueLoans.Any() ? "text-danger" : "text-success")">
+                        @overdueLoans.Count()
+                    </span>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <h3>Aktiva lån</h3>
+
+        @if (!activeLoans.Any())
+        {
+            <div class="alert alert-info">
+                Inga aktiva lån för tillfället.
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Bok</th>
+                            <th>Medlem</th>
+                            <th>Lånedatum</th>
+                            <th>Förfallodatum</th>
+                            <th>Status</th>
+                            <th>Åtgärd</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var loan in activeLoans.OrderBy(l => l.DueDate))
+                        {
+                            <tr class="@(loan.IsOverdue ? "table-danger" : "")">
+                                <td>@loan.Book.Title</td>
+                                <td>@loan.Member.Name</td>
+                                <td>@loan.LoanDate.ToShortDateString()</td>
+                                <td>@loan.DueDate.ToShortDateString()</td>
+                                <td>
+                                    @if (loan.IsOverdue)
+                                    {
+                                        <span class="badge bg-danger">⚠️ Försenad</span>
+                                    }
+                                    else
+                                    {
+                                        var daysLeft = (loan.DueDate - DateTime.Now).Days;
+                                        <span class="badge bg-info">@daysLeft dagar kvar</span>
+                                    }
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm btn-success" @onclick="() => ReturnLoan(loan.Id)">
+                                        ✅ Returnera
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private List<Book> availableBooks = new();
+    private List<Member> allMembers = new();
+    private List<Loan> activeLoans = new();
+    private List<Loan> overdueLoans = new();
+
+    private LoanModel newLoan = new LoanModel();
+    private bool isSavingLoan = false;
+    private string loanMessage = string.Empty;
+    private bool loanSuccess = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        var allBooks = await BookRepository.GetAllAsync();
+        availableBooks = allBooks.Where(b => b.IsAvailable).ToList();
+
+        allMembers = (await MemberRepository.GetAllAsync()).ToList();
+        activeLoans = (await LoanRepository.GetActiveLoansAsync()).ToList();
+        overdueLoans = (await LoanRepository.GetOverdueLoansAsync()).ToList();
+    }
+
+    private async Task CreateLoan()
+    {
+        isSavingLoan = true;
+        loanMessage = string.Empty;
+        loanSuccess = false;
+
+        try
+        {
+            if (newLoan.BookId == 0 || newLoan.MemberId == 0)
+            {
+                loanMessage = "Du måste välja både bok och medlem.";
+                loanSuccess = false;
+                return;
+            }
+
+            var book = await BookRepository.GetByIdAsync(newLoan.BookId);
+            if (book == null || !book.IsAvailable)
+            {
+                loanMessage = "Boken är inte tillgänglig för utlåning.";
+                loanSuccess = false;
+                return;
+            }
+
+            var loan = new Loan
+            {
+                BookId = newLoan.BookId,
+                MemberId = newLoan.MemberId,
+                LoanDate = DateTime.Now,
+                DueDate = DateTime.Now.AddDays(newLoan.LoanDays)
+            };
+
+            await LoanRepository.AddAsync(loan);
+
+            // Uppdatera bokens status
+            book.IsAvailable = false;
+            await BookRepository.UpdateAsync(book);
+
+            loanMessage = "Lånet har skapats!";
+            loanSuccess = true;
+
+            // Rensa formuläret
+            newLoan = new LoanModel();
+
+            // Ladda om data
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            loanMessage = $"Ett fel uppstod: {ex.Message}";
+            loanSuccess = false;
+        }
+        finally
+        {
+            isSavingLoan = false;
+        }
+    }
+
+    private async Task ReturnLoan(int loanId)
+    {
+        try
+        {
+            await LoanRepository.ReturnLoanAsync(loanId);
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            loanMessage = $"Ett fel uppstod vid retur: {ex.Message}";
+            loanSuccess = false;
+        }
+    }
+
+    public class LoanModel
+    {
+        public int BookId { get; set; }
+        public int MemberId { get; set; }
+        public int LoanDays { get; set; } = 14;
+    }
+}

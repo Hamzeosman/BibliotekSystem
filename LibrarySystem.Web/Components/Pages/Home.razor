@@ -1,0 +1,85 @@
+﻿@page "/"
+@using LibrarySystem.Core.Interfaces
+@inject IBookRepository BookRepository
+@inject IMemberRepository MemberRepository
+@inject ILoanRepository LoanRepository
+
+<PageTitle>Hem - Bibliotekssystem</PageTitle>
+
+<h1>Välkommen till Bibliotekssystemet! 📚</h1>
+
+<p class="lead">Ett modernt system för att hantera böcker, medlemmar och utlåning.</p>
+
+<div class="row mt-4">
+    <div class="col-md-4 mb-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <h5 class="card-title">📚 Böcker</h5>
+                <p class="card-text display-4">@totalBooks</p>
+                <p class="card-text">Totalt antal böcker</p>
+                <a href="/books" class="btn btn-light">Visa alla böcker</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <h5 class="card-title">✅ Tillgängliga</h5>
+                <p class="card-text display-4">@availableBooks</p>
+                <p class="card-text">Böcker att låna</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <h5 class="card-title">📖 Utlånade</h5>
+                <p class="card-text display-4">@activeLoans</p>
+                <p class="card-text">Aktiva lån</p>
+                <a href="/loans" class="btn btn-light">Visa lån</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-6 mb-3">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">👥 Medlemmar</h5>
+                <p class="card-text display-4">@totalMembers</p>
+                <p class="card-text">Registrerade medlemmar</p>
+                <a href="/members" class="btn btn-primary">Visa medlemmar</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 mb-3">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">⚠️ Försenade lån</h5>
+                <p class="card-text display-4">@overdueLoans</p>
+                <p class="card-text">Lån som är försenade</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private int totalBooks = 0;
+    private int availableBooks = 0;
+    private int totalMembers = 0;
+    private int activeLoans = 0;
+    private int overdueLoans = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        totalBooks = await BookRepository.GetTotalCountAsync();
+        availableBooks = await BookRepository.GetAvailableCountAsync();
+        totalMembers = (await MemberRepository.GetAllAsync()).Count();
+        activeLoans = (await LoanRepository.GetActiveLoansAsync()).Count();
+        overdueLoans = (await LoanRepository.GetOverdueLoansAsync()).Count();
+    }
+}

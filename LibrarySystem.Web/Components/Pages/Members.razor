@@ -1,0 +1,103 @@
+﻿@page "/members"
+@using LibrarySystem.Core.Interfaces
+@using LibrarySystem.Core.Models
+@inject IMemberRepository MemberRepository
+@inject NavigationManager Navigation
+
+<PageTitle>Medlemmar</PageTitle>
+
+<h1>👥 Medlemmar</h1>
+
+<div class="row mb-3">
+    <div class="col-md-6">
+        <input type="text" class="form-control" placeholder="Sök medlem (namn, medlems-ID, e-post)..."
+               @bind="searchTerm" @bind:event="oninput" @onkeyup="SearchMembers" />
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <p><em>Laddar medlemmar...</em></p>
+}
+else if (members == null || !members.Any())
+{
+    <div class="alert alert-info">
+        Inga medlemmar hittades.
+    </div>
+}
+else
+{
+    <div class="row">
+        @foreach (var member in members)
+        {
+            <div class="col-md-6 mb-3">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>@member.Name</h5>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Medlems-ID:</strong> @member.MemberId</p>
+                        <p><strong>E-post:</strong> @member.Email</p>
+                        <p><strong>Medlem sedan:</strong> @member.MemberSince.ToShortDateString()</p>
+
+                        @{
+                            var activeLoans = member.Loans?.Count(l => !l.IsReturned) ?? 0;
+                            var totalLoans = member.Loans?.Count ?? 0;
+                        }
+
+                        <p>
+                            <strong>Aktiva lån:</strong>
+                            @if (activeLoans > 0)
+                            {
+                                <span class="badge bg-warning">@activeLoans</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">0</span>
+                            }
+                        </p>
+                        <p><strong>Totalt antal lån:</strong> @totalLoans</p>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <p class="text-muted">Visar @members.Count() medlemmar</p>
+}
+
+@code {
+    private List<Member> members = new();
+    private string searchTerm = string.Empty;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadMembers();
+    }
+
+    private async Task LoadMembers()
+    {
+        isLoading = true;
+        var allMembers = await MemberRepository.GetAllAsync();
+        members = allMembers.OrderBy(m => m.Name).ToList();
+        isLoading = false;
+    }
+
+    private async Task SearchMembers()
+    {
+        isLoading = true;
+
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            await LoadMembers();
+        }
+        else
+        {
+            var searchResults = await MemberRepository.SearchAsync(searchTerm);
+            members = searchResults.OrderBy(m => m.Name).ToList();
+        }
+
+        isLoading = false;
+    }
+}

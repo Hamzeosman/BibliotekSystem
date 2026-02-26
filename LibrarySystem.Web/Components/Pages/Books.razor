@@ -1,0 +1,172 @@
+﻿@page "/books"
+@using LibrarySystem.Core.Interfaces
+@using LibrarySystem.Core.Models
+@inject IBookRepository BookRepository
+@inject NavigationManager Navigation
+
+<PageTitle>Böcker</PageTitle>
+
+<h1>📚 Alla Böcker</h1>
+
+<div class="row mb-3">
+    <div class="col-md-6">
+        <input type="text" class="form-control" placeholder="Sök bok (titel, författare, ISBN)..."
+               @bind="searchTerm" @bind:event="oninput" @onkeyup="SearchBooks" />
+    </div>
+    <div class="col-md-6 text-end">
+        <button class="btn btn-primary" @onclick="NavigateToAddBook">
+            ➕ Lägg till bok
+        </button>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <p><em>Laddar böcker...</em></p>
+}
+else if (books == null || !books.Any())
+{
+    <div class="alert alert-info">
+        Inga böcker hittades.
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead>
+                <tr>
+                    <th @onclick='() => SortBooks("isbn")' style="cursor: pointer;">
+                        ISBN @GetSortIcon("isbn")
+                    </th>
+                    <th @onclick='() => SortBooks("title")' style="cursor: pointer;">
+                        Titel @GetSortIcon("title")
+                    </th>
+                    <th @onclick='() => SortBooks("author")' style="cursor: pointer;">
+                        Författare @GetSortIcon("author")
+                    </th>
+                    <th @onclick='() => SortBooks("year")' style="cursor: pointer;">
+                        Utgivningsår @GetSortIcon("year")
+                    </th>
+                    <th>Status</th>
+                    <th>Åtgärder</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var book in books)
+                {
+                    <tr>
+                        <td>@book.ISBN</td>
+                        <td>@book.Title</td>
+                        <td>@book.Author</td>
+                        <td>@book.PublishedYear</td>
+                        <td>
+                            @if (book.IsAvailable)
+                            {
+                                <span class="badge bg-success">🟢 Tillgänglig</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">🔴 Utlånad</span>
+                            }
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-info" @onclick="() => NavigateToBookDetails(book.Id)">
+                                Detaljer
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p class="text-muted">Visar @books.Count() av @totalBooks böcker</p>
+}
+
+@code {
+    private List<Book> books = new();
+    private int totalBooks = 0;
+    private string searchTerm = string.Empty;
+    private bool isLoading = true;
+    private string currentSortColumn = "title";
+    private bool sortAscending = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadBooks();
+    }
+
+    private async Task LoadBooks()
+    {
+        isLoading = true;
+        var allBooks = await BookRepository.GetAllAsync();
+        books = allBooks.ToList();
+        totalBooks = books.Count;
+        SortBooksList();
+        isLoading = false;
+    }
+
+    private async Task SearchBooks()
+    {
+        isLoading = true;
+
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            await LoadBooks();
+        }
+        else
+        {
+            var searchResults = await BookRepository.SearchAsync(searchTerm);
+            books = searchResults.ToList();
+            SortBooksList();
+        }
+
+        isLoading = false;
+    }
+
+    private void SortBooks(string column)
+    {
+        if (currentSortColumn == column)
+        {
+            sortAscending = !sortAscending;
+        }
+        else
+        {
+            currentSortColumn = column;
+            sortAscending = true;
+        }
+
+        SortBooksList();
+    }
+
+    private void SortBooksList()
+    {
+        books = currentSortColumn switch
+        {
+            "isbn" => sortAscending ? books.OrderBy(b => b.ISBN).ToList() : books.OrderByDescending(b => b.ISBN).ToList(),
+            "title" => sortAscending ? books.OrderBy(b => b.Title).ToList() : books.OrderByDescending(b => b.Title).ToList(),
+            "author" => sortAscending ? books.OrderBy(b => b.Author).ToList() : books.OrderByDescending(b => b.Author).ToList(),
+            "year" => sortAscending ? books.OrderBy(b => b.PublishedYear).ToList() : books.OrderByDescending(b => b.PublishedYear).ToList(),
+            _ => books.OrderBy(b => b.Title).ToList()
+        };
+    }
+
+    private string GetSortIcon(string column)
+    {
+        if (currentSortColumn != column)
+            return "↕️";
+
+        return sortAscending ? "⬆️" : "⬇️";
+    }
+
+    private void NavigateToAddBook()
+    {
+        Navigation.NavigateTo("/books/add");
+    }
+
+    private void NavigateToBookDetails(int bookId)
+    {
+        Navigation.NavigateTo($"/books/{bookId}");
+    }
+}
